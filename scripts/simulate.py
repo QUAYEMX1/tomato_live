@@ -241,7 +241,10 @@ class Simulator:
         print(f"double assignments    : {double}")
         print(f"capacity violations   : {capacity}")
         print(f"delivery failures     : {len(self.delivery_failures)}")
-        ok = double == 0 and capacity == 0 and len(self.delivery_failures) == 0 and assigned == len(self.created)
+        ok = (len(self.created) == self.args.orders and double == 0 and capacity == 0
+              and len(self.delivery_failures) == 0 and assigned == len(self.created))
+        if not self.created:
+            print("ERROR: no order could be created - the target is unreachable or the deployment is broken")
         print("RESULT:", "PASS" if ok else "FAIL")
         return 0 if ok else 1
 

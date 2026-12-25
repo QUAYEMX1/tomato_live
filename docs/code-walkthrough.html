@@ -654,7 +654,7 @@ Content-Type: application/json
 {"id": "evt_1", "type": "payment.succeeded",
  "data": {"order_id": "ord_5c19ff7fa4", "amount": 19.00}}</code></pre>
 <p>The signed payload is exactly <code>"&lt;t&gt;.&lt;raw body&gt;"</code>, the same scheme Stripe uses. The
-default secret is <code>whsec_aipoen_r2_test</code>.</p>
+default secret is <code>whsec_aiopen_r2_test</code>.</p>
 
 <h3>9.2 Call path</h3>
 <div class="flowbox">PaymentController.webhook(X-Signature, rawBody)
@@ -951,7 +951,7 @@ all 300 deliveries in about 37 seconds - well inside the 2-minute target - with 
   <tr><td><code>PORT</code></td><td>8080</td><td>HTTP port</td></tr>
   <tr><td><code>DB_URL</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code></td><td>H2 in-memory</td><td>any JDBC URL; PostgreSQL supported</td></tr>
   <tr><td><code>JWT_SECRET</code></td><td>dev secret</td><td>HMAC key, at least 32 bytes</td></tr>
-  <tr><td><code>WEBHOOK_SECRET</code></td><td><code>whsec_aipoen_r2_test</code></td><td>payment HMAC secret</td></tr>
+  <tr><td><code>WEBHOOK_SECRET</code></td><td><code>whsec_aiopen_r2_test</code></td><td>payment HMAC secret</td></tr>
   <tr><td><code>EVAL_HOOKS_ENABLED</code></td><td>true</td><td>exposes <code>/api/eval/**</code>; set false outside evaluation</td></tr>
   <tr><td><code>PAYMENTS_MODE</code></td><td>mock</td><td>mock = paid at checkout; webhook = payment gates ACCEPTED</td></tr>
   <tr><td><code>DISPATCH_RADIUS_METERS</code></td><td>5000</td><td>nearest-rider radius</td></tr>

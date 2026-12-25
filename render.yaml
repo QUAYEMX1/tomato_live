@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: starter          # always-on; the free plan spins down after 15 minutes
+    region: singapore
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: EVAL_HOOKS_ENABLED
+        value: "true"
+      - key: PAYMENTS_MODE
+        value: "mock"
+      - key: WEBHOOK_SECRET
+        value: "whsec_aiopen_r2_test"
+      - key: JWT_SECRET
+        generateValue: true

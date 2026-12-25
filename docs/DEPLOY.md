@@ -45,7 +45,7 @@ automatically.
    | `PORT` | `80` | Vercel routes to port 80 by default; the app reads `PORT`. |
    | `EVAL_HOOKS_ENABLED` | `true` | Enables `POST /api/eval/actors` for the grader. |
    | `PAYMENTS_MODE` | `mock` | Checkout is auto-paid, so dispatch tests do not depend on the webhook. Use `webhook` to force signed payments before ACCEPTED. |
-   | `WEBHOOK_SECRET` | `whsec_aipoen_r2_test` | Required by the brief; also the default. |
+   | `WEBHOOK_SECRET` | `whsec_aiopen_r2_test` | Required by the brief; also the default. |
    | `JWT_SECRET` | a random string of **at least 32 characters** | Token signing key. Generate with `openssl rand -hex 32`. |
 
    Optional, if you want data to survive a cold start, add a Postgres database (Neon from
@@ -80,7 +80,7 @@ npx vercel@latest link           # create/link the project
 npx vercel@latest env add PORT production          # 80
 npx vercel@latest env add EVAL_HOOKS_ENABLED production   # true
 npx vercel@latest env add PAYMENTS_MODE production        # mock
-npx vercel@latest env add WEBHOOK_SECRET production       # whsec_aipoen_r2_test
+npx vercel@latest env add WEBHOOK_SECRET production       # whsec_aiopen_r2_test
 npx vercel@latest env add JWT_SECRET production           # openssl rand -hex 32
 npx vercel@latest --prod
 ```
@@ -95,28 +95,38 @@ npx vercel@latest --prod
   time; the tracking stream is closed when it is reached. `EventSource` reconnects and gets
   a fresh `snapshot`, so the customer still sees the rider, but a very long single stream is
   not possible on any serverless platform.
-* **Instances do not share memory.** Orders, offers and capacity are in the database and
-  stay correct across instances (row locks + conditional capacity updates), but the rider
-  location index, dispatch queue and SSE subscribers live in each instance. Under heavy
-  parallel load Vercel may run more than one instance, so a rider that pinged instance A
-  may not be visible to a dispatcher on instance B. For the strict 100 riders / 300 orders
-  run, a single always-on instance is safer - see below.
+* **Instances do not share memory.** This was the blocker found in testing: under the
+  100-rider simulation Vercel ran more than one instance, so actors and restaurants created
+  on instance A were missing on instance B and order creation failed with
+  `RESTAURANT_NOT_FOUND` (0 orders created). The same happens to rider locations, the
+  dispatch queue and SSE subscribers. The database row locks and conditional capacity
+  updates still prevent double assignment, but the overall flow needs one process.
+  **For the graded 100 riders / 300 orders simulator use a single always-on container**
+  (section 2); Vercel is fine for a single-user demo only.
+* **Cold starts return 503.** After 5 minutes idle, the first request returned `503` for
+  about 20 seconds before the instance was ready. An automated grader calling
+  `/api/eval/actors` first would fail unless it retries.
 * **Container runtime is beta.** If the build asks for a framework, set it to Container.
 
 ---
 
-## 2. Persistent container host (recommended for the graded simulator)
+## 2. Persistent container host (required for the graded simulator)
 
-Any host that runs one container continuously is a better fit for this architecture:
+Any host that runs one container continuously is the correct fit for this architecture -
+and testing showed it is **not optional**: on Vercel the simulator could not even create an
+order, because the actors created on one serverless instance did not exist on the next.
 
 * **Render**: New -> Web Service -> Docker -> pick the repository.
-  Set the same environment variables (`PORT` can be left to Render), use a paid "Starter"
-  instance so it does not spin down. Health check path: `/actuator/health`.
+  Set the same environment variables (`PORT` is injected by Render, do not set it), use a
+  paid **Starter** instance so it does not spin down. Health check path:
+  `/actuator/health`. A `render.yaml` blueprint is included in the repo; **New -> Blueprint**
+  and pick the repo to deploy with one click.
 * **Railway**: New Project -> Deploy from repo; it detects the Dockerfile.
 * **Fly.io**: `fly launch --dockerfile Dockerfile` and keep one machine running.
 
 On these hosts the process, the dispatch workers and the SSE fan-out stay alive, and the
-100-rider / 300-order simulator runs exactly as it does locally.
+100-rider / 300-order simulator runs exactly as it does locally (verified: 300/300 orders,
+0 double assignments, 0 capacity violations).
 
 ---
 

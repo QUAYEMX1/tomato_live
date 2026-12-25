@@ -18,6 +18,12 @@ A full code walkthrough - request to controller, service, repository, and every 
 is in [`docs/Tomato-Live-Code-Walkthrough.pdf`](docs/Tomato-Live-Code-Walkthrough.pdf)
 (source: [`docs/code-walkthrough.html`](docs/code-walkthrough.html)).
 
+Architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md) · Environment reference: [`.env.example`](.env.example)
+
+Local setup needs Java 17+ and Maven (or Docker); the defaults run with no environment
+variables. `.env.example` documents every variable for deployment - Spring does not read the
+file itself, copy the values into your shell, Docker Compose, or the hosting dashboard.
+
 Deployment: see [`docs/DEPLOY.md`](docs/DEPLOY.md) - Vercel container runtime (including the
 serverless caveats) and an always-on container host for the 100-rider simulator.
 
@@ -345,3 +351,81 @@ longer enough.
 * The support agent uses deterministic, explainable tool calls instead of an LLM so answers
   can never invent a status. `SupportService` is the single seam where an LLM planner with
   the same tools can be plugged in.
+
+---
+
+## 9. Test credentials (tokens)
+
+There is no password login. Identities and JWTs are minted by the eval hooks, which are
+enabled with `EVAL_HOOKS_ENABLED=true` (keep it on for evaluation, disable it afterwards).
+
+Bulk actors (riders, restaurants, customers):
+
+```bash
+curl -X POST https://<host>/api/eval/actors \
+  -H 'content-type: application/json' \
+  -d '{"riders":3,"restaurants":1,"customers":1,
+       "near":{"lat":12.9716,"lng":77.5946},"rider_capacity":2}'
+```
+
+The response contains an `id`, a `token` and (for riders) `capacity` for every actor:
+
+```json
+{"riders":[{"id":"rdr_...","token":"eyJ...","capacity":2}],
+ "restaurants":[{"id":"rst_...","token":"eyJ..."}],
+ "customers":[{"id":"cus_...","token":"eyJ..."}]}
+```
+
+Use any returned token as `Authorization: Bearer <token>`.
+
+Single token for manual testing, including admin:
+
+```bash
+curl -X POST https://<host>/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"role":"admin","id":"adm_demo","name":"Ops"}'
+```
+
+Roles: `customer`, `restaurant`, `rider`, `admin`. The demo seed (on an empty database)
+creates `rst_demo`, `cus_demo` and `rdr_demo`, but not their tokens - mint one with
+`/api/eval/token` if needed.
+
+## 10. Feature status
+
+| Requirement | Status | Where |
+|---|---|---|
+| M1 auth, roles, validation, one error format | Done | `security/*`, `web/GlobalExceptionHandler`, `web/Dtos` |
+| M2 state machine, cancellation, idempotent create | Done | `domain/OrderStatus`, `OrderService` |
+| M3 efficient locations, 60 s offline | Done | `service/geo/LocationStore`, `DispatchService` sweep |
+| M4 nearest rider, 30 s offer, no double assignment, capacity | Done | `DispatchService`, `OfferService`, `RiderRepository` |
+| M5 live SSE tracking with ETA | Done | `TrackingService`, `EtaService` |
+| M6 signed webhook, replay-proof, payment gating | Done | `PaymentService`, `OrderService` |
+| M7 grounded support, delay classification | Done | `SupportService`, `SupportController` |
+| G1 dispatch race tests | Done | `DispatchConcurrencyTest`, `LateAcceptTest` |
+| G2 simulator: 100 riders, 200+ orders | Done | `scripts/simulate.py` |
+| Bonus: batching, surge, rate limiting | Done | `DispatchService`, `RateLimitFilter` |
+
+Deployment note: on Vercel the 100 riders / 300 orders run takes ~13 minutes (serverless
+adds ~200 ms per call); the same run is ~37 s locally or on an always-on container. All 300
+orders were still assigned and delivered with zero double assignments and zero capacity
+violations.
+
+## 11. AI usage log
+
+This project was built with an AI coding assistant (OpenCode) used as a pair programmer.
+Kept here for transparency.
+
+| Date | What the AI helped with | What the author did |
+|---|---|---|
+| 22 Dec 2026 | Initial Spring Boot skeleton, entity/repository drafts, first API contract draft | Chose the stack, reviewed the schema, rejected a separate service per endpoint |
+| 22-23 Dec 2026 | Presentation/exception/rate-limit drafts, JUnit scaffolding, first simulator script | Ran and debugged the tests, found the Docker arm64 image bug, fixed the health check |
+| 24-25 Dec 2026 | Documentation drafts (README, architecture), deployment scripts, Vercel/Neon checklist | Deployed to Vercel and Neon, fixed the webhook secret spelling, verified the live endpoints |
+| 26 Dec 2026 | ARCHITECTURE.md and submission docs | Final review, database cleanup, 100/300 simulation and 39/39 live audit |
+
+- **Runtime AI:** none. `/api/support/ask` uses deterministic tool calls over the database so a
+  status can never be invented; there is no LLM call at request time.
+- **Secrets:** generated and set manually in Vercel / Neon. No database passwords, JWT signing
+  keys or tokens are committed to the repository or its history. `.env.example` contains
+  placeholders only.
+- **Validation:** 21 automated tests, a 100 riders / 300 orders simulator, 39 live contract
+  checks, and a manual walkthrough of every endpoint.

@@ -26,7 +26,7 @@ services:
       DDL_AUTO: update
       EVAL_HOOKS_ENABLED: "true"
       PAYMENTS_MODE: webhook # every order must be paid through the webhook
-      WEBHOOK_SECRET: whsec_aipoen_r2_test
+      WEBHOOK_SECRET: whsec_aiopen_r2_test
       JWT_SECRET: change-me-in-production-please-use-a-long-random-secret
       RATE_LIMIT_ENABLED: "true"
     ports:
