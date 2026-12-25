@@ -52,7 +52,7 @@ springdoc:
 tomato:
   jwt-secret: ${JWT_SECRET:tomato-live-dev-jwt-secret-please-change-me-32bytes-long}
   jwt-ttl-seconds: ${JWT_TTL_SECONDS:86400}
-  webhook-secret: ${WEBHOOK_SECRET:whsec_aipoen_r2_test}
+  webhook-secret: ${WEBHOOK_SECRET:whsec_aiopen_r2_test}
   webhook-tolerance-seconds: ${WEBHOOK_TOLERANCE_SECONDS:300}
   eval-hooks: ${EVAL_HOOKS_ENABLED:true}
   payments-mode: ${PAYMENTS_MODE:mock}
