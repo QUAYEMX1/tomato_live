@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tomato Live - Code Walkthrough</title>
+<style>
+  @page { size: A4; margin: 17mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         font-size: 10pt; line-height: 1.52; color: #1c2632; }
+  h1 { font-size: 26pt; margin: 0 0 6px; letter-spacing: -0.5px; }
+  h2 { font-size: 16pt; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid #e5533d;
+       page-break-before: always; }
+  h2.nobreak { page-break-before: auto; }
+  h3 { font-size: 12pt; margin: 18px 0 6px; color: #0f1722; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 6px 18px; padding: 0; }
+  li { margin: 2px 0; }
+  code { font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 8.6pt;
+         background: #eef2f6; padding: 1px 4px; border-radius: 3px; color: #123; }
+  pre { font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; font-size: 8.2pt;
+        line-height: 1.45; background: #f6f8fb; border: 1px solid #dfe6ee; border-left: 3px solid #e5533d;
+        border-radius: 3px; padding: 8px 10px; white-space: pre-wrap; page-break-inside: avoid; margin: 8px 0; }
+  pre code { background: none; padding: 0; font-size: 8.2pt; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 8.9pt; table-layout: fixed; }
+  th, td { border: 1px solid #d9e1ea; padding: 4px 6px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+  th { background: #eef2f6; font-weight: 600; }
+  tr { page-break-inside: avoid; }
+  .callout { background: #fff5f2; border: 1px solid #f2c8bc; border-left: 4px solid #e5533d;
+             padding: 9px 12px; margin: 10px 0; page-break-inside: avoid; }
+  .note { background: #f2f7ff; border: 1px solid #c9dcf5; border-left: 4px solid #3b7ddd; padding: 9px 12px; margin: 10px 0; }
+  .ok { color: #12703a; font-weight: 600; }
+  .muted { color: #5b6b7c; }
+  .tag { display: inline-block; font-size: 7.8pt; border: 1px solid #c7d2de; border-radius: 10px;
+         padding: 1px 7px; margin: 0 3px 3px 0; background: #f7f9fc; }
+  .cover { height: 252mm; padding-top: 40mm; page-break-after: always; }
+  .cover .rule { height: 5px; width: 90px; background: #e5533d; margin: 18px 0 22px; }
+  .cover .sub { font-size: 14pt; color: #405268; max-width: 150mm; }
+  .cover .meta { margin-top: 50mm; font-size: 9.5pt; color: #5b6b7c; }
+  .toc { columns: 2; column-gap: 14mm; font-size: 9.4pt; }
+  .toc div { margin: 3px 0; break-inside: avoid; }
+  .toc .n { color: #e5533d; font-weight: 700; display: inline-block; width: 18px; }
+  .flowbox { border: 1px solid #d9e1ea; background: #fbfcfe; padding: 8px 12px; margin: 8px 0; page-break-inside: avoid;
+             font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 8pt; white-space: pre; }
+  .small { font-size: 8.6pt; }
+  .nobreak { page-break-inside: avoid; }
+  a { color: #1f5fb0; text-decoration: none; }
+  .kv td:first-child { width: 34%; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- ===================== COVER ===================== -->
+<section class="cover">
+  <div style="font-size:9.5pt; letter-spacing:2px; color:#e5533d; font-weight:700;">SOFTWARE ENGINEER (BACKEND) · BUILD</div>
+  <h1>Tomato Live</h1>
+  <div style="font-size:15pt; color:#33465c;">Order dispatch &amp; live tracking backend<br>Complete code walkthrough</div>
+  <div class="rule"></div>
+  <div class="sub">From the HTTP request, through the controller, the service layer and the repositories,
+  to every endpoint of the required contract - including the concurrency, payment and support internals.</div>
+  <div class="meta">
+    Java 17 · Spring Boot 3.4 · JPA / H2 / PostgreSQL · JWT · SSE<br>
+    Project: <code>tomato-live</code> · 59 Java files · 21 automated tests<br>
+    Document version 1.0 · December 2026
+  </div>
+</section>
+
+<!-- ===================== TOC ===================== -->
+<h2 class="nobreak" style="page-break-before:auto; border-bottom-color:#d9e1ea;">Contents</h2>
+<div class="toc">
+  <div><span class="n">1</span> What was built &amp; requirement map</div>
+  <div><span class="n">2</span> The path of a request (global)</div>
+  <div><span class="n">3</span> Data model and state machines</div>
+  <div><span class="n">4</span> File-by-file code map</div>
+  <div><span class="n">5</span> Endpoint 1: POST /api/orders</div>
+  <div><span class="n">6</span> Endpoint 2: POST /api/orders/:id/status</div>
+  <div><span class="n">7</span> Endpoints 3-4: GET order &amp; SSE tracking</div>
+  <div><span class="n">8</span> Endpoints 5-9: rider location, offers, accept, reject</div>
+  <div><span class="n">9</span> Endpoint 10: payment webhook</div>
+  <div><span class="n">10</span> Endpoints 11-13: support &amp; delay classification</div>
+  <div><span class="n">11</span> Endpoints 14-16: eval hooks, dispatch insights, me</div>
+  <div><span class="n">12</span> Dispatch engine in depth</div>
+  <div><span class="n">13</span> Location store and ETA</div>
+  <div><span class="n">14</span> Payments cryptography</div>
+  <div><span class="n">15</span> Support agent internals</div>
+  <div><span class="n">16</span> Rate limiting</div>
+  <div><span class="n">17</span> Tests and the simulator</div>
+  <div><span class="n">18</span> Configuration and deployment</div>
+  <div><span class="n">19</span> Walkthrough questions answered</div>
+  <div><span class="n">A</span> Appendix: contract examples</div>
+</div>
+
+<div class="note" style="margin-top:16px;">
+<strong>How to read this document.</strong> Section 2 explains the single request pipeline that every endpoint
+shares (filters, auth, transactions, errors). Sections 5-11 then take one endpoint at a time and follow the
+call from the controller method, into the service method, into the repository query, and back out as JSON.
+Section 4 is a map of every source file. Sections 12-16 explain the parts that are not visible from a single
+endpoint: the dispatch workers, the geo index, the HMAC verification and the support tools.
+</div>
+
+<!-- ===================== 1 ===================== -->
+<h2>1. What was built and how it maps to the brief</h2>
+
+<p>Tomato Live is one deployable Spring Boot service with clear modules. Orders are created through a REST API,
+an <strong>asynchronous dispatch worker</strong> offers ready orders to the nearest free rider, riders push location
+pings every five seconds, customers watch the rider move over <strong>Server-Sent Events</strong>, payments arrive
+as <strong>signed webhooks</strong>, and a support endpoint answers "where is my order?" using only real data.</p>
+
+<h3>1.1 Stack</h3>
+<table class="kv">
+  <tr><td>Language / runtime</td><td>Java 17 (compiled with <code>--release 17</code>; Docker images use Temurin 17)</td></tr>
+  <tr><td>Framework</td><td>Spring Boot 3.4.5 - Web MVC, Data JPA, Security, Validation, Actuator</td></tr>
+  <tr><td>Database</td><td>H2 in-memory by default; PostgreSQL 16 in <code>docker-compose.yml</code> (verified against both)</td></tr>
+  <tr><td>Auth</td><td>JWT, HMAC-SHA (HS384 with the default secret), roles customer / restaurant / rider / admin</td></tr>
+  <tr><td>Realtime</td><td>Server-Sent Events, one emitter per tracking client</td></tr>
+  <tr><td>Docs</td><td>OpenAPI 3 + Swagger UI at <code>/docs</code></td></tr>
+  <tr><td>Tests</td><td>JUnit 5, MockMvc, Spring Boot Test - 21 tests, including a real dispatch race</td></tr>
+</table>
+
+<h3>1.2 Requirement map</h3>
+<table>
+  <tr><th style="width:26%">Requirement</th><th>Where it lives</th></tr>
+  <tr><td>Order API, async dispatch, location ingestion, realtime gateway - one deployable</td><td><code>OrderController</code>, <code>DispatchService</code>, <code>RiderController</code>, <code>TrackingService</code></td></tr>
+  <tr><td>POST /api/orders with Idempotency-Key</td><td><code>OrderController.create</code> -&gt; <code>OrderService.create</code></td></tr>
+  <tr><td>POST /api/orders/:id/status</td><td><code>OrderController.status</code> -&gt; <code>OrderService.transition</code></td></tr>
+  <tr><td>POST /api/riders/:id/location</td><td><code>RiderController.ping</code> -&gt; <code>RiderService.ping</code> -&gt; <code>LocationStore.update</code></td></tr>
+  <tr><td>POST /api/riders/:id/offers/:offerId/accept</td><td><code>RiderController.accept</code> -&gt; <code>OfferService.accept</code></td></tr>
+  <tr><td>GET /api/orders/:id and /track (SSE)</td><td><code>OrderController.get</code>, <code>OrderController.track</code></td></tr>
+  <tr><td>POST /api/eval/actors (flag-gated)</td><td><code>EvalController</code> -&gt; <code>EvalService</code>; <code>EVAL_HOOKS_ENABLED</code></td></tr>
+  <tr><td>GET /api/riders/:id/offers</td><td><code>RiderController.offers</code> -&gt; <code>RiderService.offers</code></td></tr>
+  <tr><td>Payment webhook + X-Signature + idempotency</td><td><code>PaymentController</code> -&gt; <code>PaymentService</code></td></tr>
+  <tr><td>Order JSON contains id, status, total</td><td><code>OrderViewService.view</code></td></tr>
+  <tr><td>M1 roles, validation, consistent errors</td><td><code>SecurityConfig</code>, <code>JwtAuthFilter</code>, <code>GlobalExceptionHandler</code></td></tr>
+  <tr><td>M2 state machine + cancellation + idempotent creation</td><td><code>OrderStatus.canTransitionTo</code>, <code>OrderService</code></td></tr>
+  <tr><td>M3 location store + offline detection</td><td><code>LocationStore</code>, <code>DispatchService.markSilentRidersOffline</code></td></tr>
+  <tr><td>M4 nearest rider, 30 s window, no double assignment</td><td><code>DispatchService.dispatchOne</code>, <code>OfferService</code></td></tr>
+  <tr><td>M5 live tracking with ETA</td><td><code>TrackingService</code>, <code>EtaService</code></td></tr>
+  <tr><td>M6 payments: verify, idempotent, gate acceptance</td><td><code>PaymentService</code>, <code>OrderService.transition</code></td></tr>
+  <tr><td>M7 grounded AI support + ops classification</td><td><code>SupportService</code>, <code>SupportController</code></td></tr>
+  <tr><td>G1 dispatch race tests, G2 simulator</td><td><code>DispatchConcurrencyTest</code>, <code>LateAcceptTest</code>, <code>scripts/simulate.py</code></td></tr>
+  <tr><td>Bonus: batching, surge, rate limiting</td><td><code>DispatchService</code>, <code>RateLimitFilter</code></td></tr>
+</table>
+
+<div class="callout"><strong>Verified locally.</strong> <code>mvn verify</code>: 21/21 tests pass.
+Simulator with 100 riders and 300 orders: 300 assigned, 300 delivered, 0 double assignments, 0 capacity
+violations. The same simulation passes on PostgreSQL 16. The Docker image builds and starts.</div>
+
+<!-- ===================== 2 ===================== -->
+<h2>2. The path of a request</h2>
+
+<p>Every endpoint uses the same pipeline. Understanding it once makes every endpoint section shorter.</p>
+
+<div class="flowbox">HTTP request
+  |
+  v
+Tomcat (port 8080)
+  |
+  v
+Spring Security filter chain           SecurityConfig
+  |  - JwtAuthFilter: read Bearer / ?token, verify signature, set SecurityContext
+  |  - 401 JSON if the route needs auth and no valid principal
+  v
+RateLimitFilter                        web/RateLimitFilter      (token bucket, 429)
+  |
+  v
+DispatcherServlet -&gt; HandlerMapping -&gt; @RestController method
+  |  - @RequestBody -&gt; Dtos records (Jackson, snake_case + camelCase aliases)
+  |  - Auth.principal() gives id + role
+  v
+Controller                             api/*Controller          (thin: auth, DTO, view)
+  |
+  v
+Service  @Transactional                service/*Service         (rules, locks, events)
+  |
+  +--&gt; Repository (Spring Data JPA)     repo/*Repository         (JPQL/SQL, row locks)
+  |        |
+  |        v
+  |     H2 / PostgreSQL
+  |
+  +--&gt; LocationStore (in-memory grid)   service/geo/LocationStore
+  |
+  +--&gt; AfterCommit -&gt; TrackingService   service/TrackingService  (SSE fan-out)
+  |
+  v
+Response body / SseEmitter             OrderViewService builds snake_case JSON</div>
+
+<h3>2.1 Authentication in detail</h3>
+<p><code>JwtAuthFilter</code> extends <code>OncePerRequestFilter</code> and is added before
+<code>UsernamePasswordAuthenticationFilter</code>. It accepts the token from three places:</p>
+<ol>
+  <li><code>Authorization: Bearer &lt;jwt&gt;</code> - normal API clients;</li>
+  <li><code>?token=&lt;jwt&gt;</code> - browser <code>EventSource</code> cannot set headers, so SSE needs this;</li>
+  <li><code>?access_token=&lt;jwt&gt;</code> - alias for the same reason.</li>
+</ol>
+<p><code>JwtService</code> signs with an HMAC key of at least 32 bytes; JJWT picks HS256/384/512 from the key
+length (the default secret produces HS384). Claims are <code>sub</code> (actor id), <code>role</code> and
+<code>name</code>. On success the filter puts an <code>AuthPrincipal(id, role, name)</code> into the
+<code>SecurityContext</code>; controllers read it through <code>Auth.principal()</code>.</p>
+
+<pre><code>public AuthPrincipal parse(String token) throws JwtException {
+    Claims claims = Jwts.parser().verifyWith(key).build()
+            .parseSignedClaims(token).getPayload();
+    return new AuthPrincipal(claims.getSubject(),
+            claims.get("role", String.class), claims.get("name", String.class));
+}</code></pre>
+
+<p>Authorisation is explicit in the services/controllers, not only in URL patterns:</p>
+<table>
+  <tr><th>Helper</th><th>Behaviour</th></tr>
+  <tr><td><code>Auth.requireRole("admin")</code></td><td>403 <code>FORBIDDEN</code> unless the role matches; admin always passes.</td></tr>
+  <tr><td><code>Auth.requireAnyRole("rider")</code></td><td>Used on rider routes.</td></tr>
+  <tr><td><code>Auth.requireSelf(id)</code></td><td>A rider may only ping / read offers / accept as themselves; admin may act for anyone.</td></tr>
+  <tr><td><code>OrderService.authorize</code></td><td>Restaurant owns the order to accept/prepare; assigned rider to pick up/deliver; customer, restaurant or rider may cancel before pickup.</td></tr>
+</table>
+
+<h3>2.2 One error format</h3>
+<p><code>GlobalExceptionHandler</code> catches <code>ApiException</code>, validation failures, unreadable bodies,
+missing parameters and anything unexpected, and always returns:</p>
+<pre><code>{
+  "error": {
+    "code": "ILLEGAL_TRANSITION",
+    "message": "Cannot move an order from PLACED to DELIVERED",
+    "details": { "from": "PLACED", "to": "DELIVERED" }
+  },
+  "path": "/api/orders/ord_x/status",
+  "timestamp": "2026-12-22T14:40:24.525Z"
+}</code></pre>
+<p>Codes used across the API: <code>VALIDATION_ERROR</code>, <code>BAD_REQUEST</code>, <code>UNAUTHENTICATED</code>,
+<code>FORBIDDEN</code>, <code>NOT_FOUND</code>, <code>ILLEGAL_TRANSITION</code>, <code>IDEMPOTENCY_KEY_REUSED</code>,
+<code>PAYMENT_REQUIRED</code>, <code>OFFER_EXPIRED</code>, <code>OFFER_NOT_PENDING</code>,
+<code>ORDER_ALREADY_ASSIGNED</code>, <code>RIDER_AT_CAPACITY</code>, <code>DUPLICATE_EVENT</code>,
+<code>INVALID_SIGNATURE</code>, <code>SIGNATURE_EXPIRED</code>, <code>RATE_LIMITED</code>.</p>
+
+<h3>2.3 Transactions and the after-commit boundary</h3>
+<p>Service methods that change state are <code>@Transactional</code>. Two rules matter:</p>
+<ul>
+  <li><strong>Locks are taken inside the transaction</strong> with <code>SELECT ... FOR UPDATE</code>
+      (<code>@Lock(PESSIMISTIC_WRITE)</code>) so the read-check-write sequence cannot interleave.</li>
+  <li><strong>Side effects that another thread can observe</strong> (SSE pushes, queueing an order for dispatch)
+      run in <code>AfterCommit.run(...)</code>. A worker must never read an order before its READY commit.</li>
+</ul>
+<pre><code>public static void run(Runnable action) {
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+                @Override public void afterCommit() { action.run(); }
+            });
+    } else {
+        action.run();
+    }
+}</code></pre>
+
+<h3>2.4 Common repository vocabulary</h3>
+<table>
+  <tr><th>Method</th><th>SQL generated</th><th>Used for</th></tr>
+  <tr><td><code>OrderRepository.findByIdForUpdate(id)</code></td><td><code>select ... from orders where id=? for update</code></td><td>Every state transition and offer claim; serialises all writes to one order.</td></tr>
+  <tr><td><code>OfferRepository.findByIdForUpdate(id)</code></td><td><code>select ... from offers where id=? for update</code></td><td>Accept / reject / expire the same offer safely.</td></tr>
+  <tr><td><code>RiderRepository.reserveSlot(id)</code></td><td><code>update riders set reserved_orders = reserved_orders + 1 where id=? and online and active+reserved &lt; capacity</code></td><td>Atomic capacity claim; returns 0 when full.</td></tr>
+  <tr><td><code>RiderRepository.promoteReservation(id)</code></td><td><code>update riders set reserved_orders-1, active_orders+1 where reserved_orders &gt; 0</code></td><td>Offer accepted.</td></tr>
+  <tr><td><code>OrderRepository.countWaiting(READY)</code></td><td><code>select count(*) ... status='READY' and rider_id is null</code></td><td>Surge factor.</td></tr>
+</table>
+
+<!-- ===================== 3 ===================== -->
+<h2>3. Data model and state machines</h2>
+
+<h3>3.1 Tables</h3>
+<table>
+  <tr><th>Table</th><th>Key columns</th><th>Notes</th></tr>
+  <tr><td><code>orders</code></td><td>id, customer_id, restaurant_id, rider_id, status, payment_status, total, pickup_lat/lng, drop_lat/lng, items_json, idempotency_key (unique), request_hash, dispatch_attempts, last_offer_at, last_delay_reason, surge, timestamps</td><td>One row per order; the unit of concurrency.</td></tr>
+  <tr><td><code>offers</code></td><td>id, order_id, rider_id, status, expires_at, distance_meters, surge, batched</td><td>Dispatch attempts. PENDING reserves a rider slot.</td></tr>
+  <tr><td><code>riders</code></td><td>id, capacity, active_orders, reserved_orders, online, last_seen_at, total_deliveries</td><td><code>active + reserved &lt; capacity</code> is the invariant.</td></tr>
+  <tr><td><code>restaurants</code>, <code>customers</code></td><td>id, name, lat, lng</td><td>Created by eval hooks (and one demo row on boot).</td></tr>
+  <tr><td><code>order_events</code></td><td>id, order_id, type, actor_role, actor_id, message, created_at</td><td>Append-only log used by get-order and support.</td></tr>
+  <tr><td><code>payment_events</code></td><td>id, event_id (unique), type, order_id, amount, received_at</td><td>Unique event id is the replay defence.</td></tr>
+</table>
+
+<h3>3.2 Order state machine</h3>
+<pre><code>PLACED --restaurant--&gt; ACCEPTED --restaurant--&gt; READY --rider--&gt; PICKED_UP --rider--&gt; DELIVERED
+
+  |                      |                    |
+  +------ cancel --------+--------------------+---&gt; CANCELLED
+         (customer / restaurant / assigned rider, never after PICKED_UP)</code></pre>
+<p>Encoded as data, not scattered ifs:</p>
+<pre><code>public boolean canTransitionTo(OrderStatus next) {
+    return switch (this) {
+        case PLACED     -&gt; next == ACCEPTED || next == CANCELLED;
+        case ACCEPTED   -&gt; next == READY    || next == CANCELLED;
+        case READY      -&gt; next == PICKED_UP|| next == CANCELLED;
+        case PICKED_UP  -&gt; next == DELIVERED;
+        case DELIVERED, CANCELLED -&gt; false;
+    };
+}</code></pre>
+
+<h3>3.3 Offer lifecycle</h3>
+<pre><code>PENDING --accept--&gt; ACCEPTED      (order.rider_id set, slot becomes active)
+   |----reject-----&gt; REJECTED      (slot released, order re-queued)
+   |----30 s-------&gt; EXPIRED       (sweeper releases slot, order re-queued)
+   |----other rider wins--------&gt; CANCELLED (slot released)</code></pre>
+
+<!-- ===================== 4 ===================== -->
+<h2>4. File-by-file code map</h2>
+
+<h3>4.1 Entry point and configuration</h3>
+<table>
+  <tr><th>File</th><th>Responsibility</th></tr>
+  <tr><td><code>TomatoLiveApplication</code></td><td>Boot class; enables scheduling (workers, sweeps) and configuration properties.</td></tr>
+  <tr><td><code>config/TomatoProps</code></td><td>Typed configuration (<code>tomato.*</code>): secrets, TTLs, radius, workers, rate limits.</td></tr>
+  <tr><td><code>config/SecurityConfig</code></td><td>Stateless chain, permit list (<code>/api/eval/**</code>, webhook, docs), 401/403 JSON, CORS.</td></tr>
+  <tr><td><code>config/OpenApiConfig</code></td><td>OpenAPI title, description, bearer scheme.</td></tr>
+  <tr><td><code>config/DemoSeeder</code></td><td>Creates <code>rst_demo</code>, <code>cus_demo</code>, <code>rdr_demo</code> on an empty database.</td></tr>
+</table>
+
+<h3>4.2 API layer (controllers)</h3>
+<table>
+  <tr><th>File</th><th>Endpoints / responsibility</th></tr>
+  <tr><td><code>api/OrderController</code></td><td>POST /api/orders, POST /api/orders/{id}/status, GET /api/orders/{id}, GET /api/orders, GET /api/orders/{id}/track</td></tr>
+  <tr><td><code>api/RiderController</code></td><td>location ping, offers list, accept, reject, profile</td></tr>
+  <tr><td><code>api/PaymentController</code></td><td>POST /api/payments/webhook (raw body, X-Signature)</td></tr>
+  <tr><td><code>api/SupportController</code></td><td>ask, classify-delay, ops/delays</td></tr>
+  <tr><td><code>api/EvalController</code></td><td>actors, token - guarded by the eval flag</td></tr>
+  <tr><td><code>api/DispatchController</code></td><td>GET /api/dispatch/insights (admin)</td></tr>
+  <tr><td><code>api/AuthController</code></td><td>GET /api/auth/me</td></tr>
+  <tr><td><code>web/Dtos</code></td><td>Request records with snake_case/camelCase aliases and unknown-field tolerance.</td></tr>
+</table>
+
+<h3>4.3 Domain layer (JPA entities)</h3>
+<table>
+  <tr><th>File</th><th>Responsibility</th></tr>
+  <tr><td><code>domain/Order</code></td><td>Order row, timestamps, payment status, dispatch bookkeeping; <code>hasRider()</code>.</td></tr>
+  <tr><td><code>domain/OrderStatus</code></td><td>The state machine: legal transitions, terminal states, cancellable states.</td></tr>
+  <tr><td><code>domain/Offer</code>, <code>OfferStatus</code></td><td>Dispatch offer with TTL, distance, surge, batched flag.</td></tr>
+  <tr><td><code>domain/Rider</code></td><td>Capacity and the two counters (active, reserved) that enforce it.</td></tr>
+  <tr><td><code>domain/PaymentStatus</code></td><td>PENDING / PAID / FAILED / REFUNDED.</td></tr>
+  <tr><td><code>domain/OrderEvent</code></td><td>Audit trail for tracking and support.</td></tr>
+  <tr><td><code>domain/PaymentEvent</code></td><td>Processed webhook, unique <code>event_id</code>.</td></tr>
+  <tr><td><code>domain/Restaurant</code>, <code>Customer</code></td><td>Pickup / drop coordinates.</td></tr>
+</table>
+
+<h3>4.4 Repository layer</h3>
+<table>
+  <tr><th>File</th><th>Key queries</th></tr>
+  <tr><td><code>repo/OrderRepository</code></td><td>idempotency lookup, pessimistic lock, waiting-by-status with page size, rider's active orders, older-than queries for ops.</td></tr>
+  <tr><td><code>repo/OfferRepository</code></td><td>lock by id, pending offers per order/rider, due-expiry scan, counts.</td></tr>
+  <tr><td><code>repo/RiderRepository</code></td><td>atomic reserve / promote / release / complete; online counts; mark offline.</td></tr>
+  <tr><td><code>repo/OrderEventRepository</code></td><td>timeline for an order.</td></tr>
+  <tr><td><code>repo/PaymentEventRepository</code></td><td><code>existsByEventId</code>.</td></tr>
+  <tr><td><code>repo/CustomerRepository</code>, <code>RestaurantRepository</code></td><td>Standard CRUD.</td></tr>
+</table>
+
+<h3>4.5 Service layer</h3>
+<table>
+  <tr><th>File</th><th>Responsibility</th></tr>
+  <tr><td><code>service/OrderService</code></td><td>Create with idempotency, validate + apply transitions, authorise by role, emit events.</td></tr>
+  <tr><td><code>service/OfferService</code></td><td>Create offers under the order lock, accept/reject/expire, capacity accounting.</td></tr>
+  <tr><td><code>service/DispatchService</code></td><td>Worker threads, priority queue, candidate selection, batching, surge, reconciler, offline sweep.</td></tr>
+  <tr><td><code>service/RiderService</code></td><td>Ping ingestion, offer views, accept/reject responses, rider profile.</td></tr>
+  <tr><td><code>service/PaymentService</code></td><td>Signature + timestamp verification, idempotent event application.</td></tr>
+  <tr><td><code>service/SupportService</code></td><td>Intent detection, read-only tools, grounded answers, delay classification, ops list.</td></tr>
+  <tr><td><code>service/EvalService</code></td><td>Bulk actor creation with locations and signed tokens.</td></tr>
+  <tr><td><code>service/EtaService</code></td><td>Distance/speed ETA from the last known rider position.</td></tr>
+  <tr><td><code>service/TrackingService</code></td><td>SSE emitter registry, fan-out, heartbeat, close on terminal states.</td></tr>
+  <tr><td><code>service/OrderViewService</code></td><td>Entity-to-JSON mapping (snake_case), rider block, timeline, snapshot.</td></tr>
+  <tr><td><code>service/geo/LocationStore</code></td><td>In-memory grid, O(1) upsert, ring nearest search, haversine, freshness.</td></tr>
+  <tr><td><code>service/AfterCommit</code>, <code>service/Ids</code></td><td>Post-commit side effects; random prefixed identifiers.</td></tr>
+</table>
+
+<h3>4.6 Security and web plumbing</h3>
+<table>
+  <tr><th>File</th><th>Responsibility</th></tr>
+  <tr><td><code>security/JwtService</code>, <code>JwtAuthFilter</code></td><td>Issue/verify tokens; set the security context.</td></tr>
+  <tr><td><code>security/AuthPrincipal</code>, <code>Auth</code></td><td>Principal record and role helpers.</td></tr>
+  <tr><td><code>web/ApiException</code>, <code>GlobalExceptionHandler</code></td><td>Domain error type and the single error envelope.</td></tr>
+  <tr><td><code>web/RateLimitFilter</code></td><td>Token bucket per caller and endpoint class.</td></tr>
+</table>
+
+<h3>4.7 Tests and tooling</h3>
+<table>
+  <tr><th>File</th><th>What it proves</th></tr>
+  <tr><td><code>DispatchConcurrencyTest</code></td><td>40 orders, 20 riders x 2 slots, 8 accepting threads: zero double assignment, zero over-capacity, 41st order unassigned.</td></tr>
+  <tr><td><code>LateAcceptTest</code></td><td>Accept after the offer TTL returns 409 <code>OFFER_EXPIRED</code> and never assigns.</td></tr>
+  <tr><td><code>OrderApiTest</code></td><td>Contract fields, idempotency, illegal transitions, roles, errors, grounded support.</td></tr>
+  <tr><td><code>PaymentWebhookTest</code></td><td>Valid signature, forged/tampered/expired/replayed, payment gating.</td></tr>
+  <tr><td><code>LocationStoreTest</code></td><td>Grid upsert, ordering, radius, staleness, cell-boundary moves.</td></tr>
+  <tr><td><code>BatchingTest</code></td><td>Second order stacked on the same rider, flagged batched, capacity respected.</td></tr>
+  <tr><td><code>RiderOfflineTest</code></td><td>Silent rider is marked offline by the scheduler.</td></tr>
+  <tr><td><code>RateLimitTest</code></td><td>Token bucket returns 429 with the standard error body.</td></tr>
+  <tr><td><code>scripts/simulate.py</code></td><td>100 moving riders, 300 orders, live acceptance and delivery, invariant report.</td></tr>
+</table>
+
+<!-- ===================== 5 ===================== -->
+<h2>5. Endpoint: POST /api/orders</h2>
+
+<p><span class="tag">customer / admin</span><span class="tag">201 Created</span><span class="tag">Idempotency-Key</span></p>
+
+<h3>5.1 Request</h3>
+<pre><code>POST /api/orders
+Authorization: Bearer &lt;customer-jwt&gt;
+Idempotency-Key: 7c1f-order-1
+Content-Type: application/json
+
+{
+  "restaurant_id": "rst_ab12",
+  "items": [{"name": "Pizza", "price": 9.50, "qty": 2}],
+  "drop": {"lat": 12.9700, "lng": 77.6010},
+  "address": "12 MG Road"
+}</code></pre>
+<p>All fields are optional except that a restaurant must exist: the service falls back to the first restaurant,
+to the customer's stored coordinates and to a total computed from the items. camelCase keys are accepted as
+aliases (<code>restaurantId</code>, <code>unit_price</code>, <code>quantity</code>).</p>
+
+<h3>5.2 Call path</h3>
+<div class="flowbox">OrderController.create(request, idempotencyKey)
+  -&gt; Auth.principal()                       role must be customer or admin
+  -&gt; OrderService.create(request, actor, key)
+       -&gt; OrderRepository.findByIdempotencyKey(key)      replay?
+       -&gt; RestaurantRepository.findById / findAll         pickup point
+       -&gt; CustomerRepository.findById                     drop point
+       -&gt; DispatchService.currentSurge()
+            -&gt; OrderRepository.countWaiting(READY)
+            -&gt; RiderRepository.countAvailable()
+       -&gt; OrderRepository.saveAndFlush(order)             unique key enforced by DB
+       -&gt; OrderEventRepository.save(ORDER_PLACED)
+  -&gt; OrderViewService.view(order)
+  -&gt; 201 + Location: /api/orders/{id}</div>
+
+<h3>5.3 The code</h3>
+<pre><code>String idempotencyKey = firstNonBlank(headerKey, request.idempotencyKey());
+String requestHash = hash(customerId, request);
+
+if (idempotencyKey != null) {
+    Optional&lt;Order&gt; existing = orderRepository.findByIdempotencyKey(idempotencyKey);
+    if (existing.isPresent()) {
+        if (!existing.get().getRequestHash().equals(requestHash))
+            throw new ApiException(CONFLICT, "IDEMPOTENCY_KEY_REUSED", "...");
+        return new Created(existing.get(), false);      // 200, not a duplicate
+    }
+}
+...
+order.setStatus(OrderStatus.PLACED);
+order.setPaymentStatus(props.webhookPaymentMode() ? PENDING : PAID);
+order.setTotal(total.setScale(2, RoundingMode.HALF_UP));
+order.setIdempotencyKey(idempotencyKey);
+order.setRequestHash(requestHash);
+orderRepository.saveAndFlush(order);</code></pre>
+
+<p>The idempotency key is a <strong>unique column</strong>, and the request body is hashed with
+SHA-256 over <code>customerId + "|" + canonical JSON</code>. That gives the two documented behaviours:
+same key and same body returns the original order; same key with a different body is a conflict. The
+unique constraint is the final backstop if two identical requests arrive at the same instant.</p>
+
+<h3>5.4 Response</h3>
+<pre><code>HTTP/1.1 201 Created
+Location: /api/orders/ord_5c19ff7fa4
+
+{
+  "id": "ord_5c19ff7fa4",
+  "status": "PLACED",
+  "total": 19.00,
+  "payment_status": "PAID",
+  "customer_id": "cus_9bd82b6f",
+  "restaurant_id": "rst_add5d90d",
+  "pickup": {"lat": 12.964649, "lng": 77.605054},
+  "drop": {"lat": 12.970042, "lng": 77.60146},
+  "eta": {"eta_minutes": 10, "eta_seconds": 584, "distance_meters": 715.0},
+  "created_at": "...", "updated_at": "..."
+}</code></pre>
+
+<h3>5.5 Errors</h3>
+<table>
+  <tr><th>Status</th><th>Code</th><th>When</th></tr>
+  <tr><td>400</td><td><code>INVALID_TOTAL</code></td><td>negative total</td></tr>
+  <tr><td>403</td><td><code>ORDER_REQUIRES_CUSTOMER</code></td><td>rider or restaurant token</td></tr>
+  <tr><td>404</td><td><code>RESTAURANT_NOT_FOUND</code></td><td>unknown restaurant id</td></tr>
+  <tr><td>409</td><td><code>IDEMPOTENCY_KEY_REUSED</code></td><td>same key, different body</td></tr>
+  <tr><td>409</td><td><code>NO_RESTAURANT</code></td><td>empty database and no id supplied</td></tr>
+</table>
+
+<!-- ===================== 6 ===================== -->
+<h2>6. Endpoint: POST /api/orders/{id}/status</h2>
+
+<p><span class="tag">role depends on target</span><span class="tag">row lock</span><span class="tag">409 on illegal transition</span></p>
+
+<h3>6.1 Request</h3>
+<pre><code>POST /api/orders/ord_5c19ff7fa4/status
+Authorization: Bearer &lt;restaurant-jwt&gt;
+
+{"status": "ACCEPTED"}          # or READY / PICKED_UP / DELIVERED / CANCELLED
+# {"status": "CANCELLED", "reason": "customer changed their mind"}</code></pre>
+
+<h3>6.2 Call path</h3>
+<div class="flowbox">OrderController.status(id, change)
+  -&gt; OrderService.transition(id, status, actor, reason)
+       -&gt; OrderStatus.valueOf(...)                   400 INVALID_STATUS
+       -&gt; OrderRepository.findByIdForUpdate(id)      SELECT ... FOR UPDATE
+       -&gt; status.canTransitionTo(target)             409 ILLEGAL_TRANSITION + details
+       -&gt; authorize(order, target, actor)            403 FORBIDDEN
+       -&gt; payment gate for ACCEPTED                  409 PAYMENT_REQUIRED (webhook mode)
+       -&gt; set status + timestamp, save
+       -&gt; OrderEventRepository.save(STATUS_*)
+       -&gt; target == DELIVERED  -&gt; RiderRepository.completeOrder(rider)
+       -&gt; target == CANCELLED  -&gt; OfferService.cancelForOrder + releaseActive
+       -&gt; AfterCommit: TrackingService.publish("status")
+       -&gt; AfterCommit: READY -&gt; DispatchService.enqueue(order)
+  -&gt; OrderViewService.view(order, detailed=true)</div>
+
+<h3>6.3 Who may do what</h3>
+<table>
+  <tr><th>Target</th><th>Allowed actor</th></tr>
+  <tr><td>ACCEPTED, READY</td><td>the restaurant that owns the order (or admin)</td></tr>
+  <tr><td>PICKED_UP, DELIVERED</td><td>the rider assigned to the order (or admin)</td></tr>
+  <tr><td>CANCELLED</td><td>customer / owning restaurant / assigned rider, only while status is PLACED, ACCEPTED or READY</td></tr>
+</table>
+
+<h3>6.4 Why the row lock matters</h3>
+<p>Two requests may race: the restaurant pressing READY twice, or a cancel arriving together with a rider accept.
+Both transactions execute <code>SELECT ... FOR UPDATE</code> on the same row, so one completes first and commits a
+new status; the second re-reads the committed status and fails the <code>canTransitionTo</code> check with 409.
+No lost updates, no double timestamps, no order that is both READY and CANCELLED.</p>
+
+<h3>6.5 Side effects</h3>
+<ul>
+  <li><strong>READY</strong> - the order is put on the dispatch queue only after commit, so the worker can never
+      observe the pre-READY state.</li>
+  <li><strong>PICKED_UP</strong> - ETA switches from rider-to-restaurant to rider-to-customer.</li>
+  <li><strong>DELIVERED</strong> - rider <code>active_orders - 1</code>, <code>total_deliveries + 1</code>, SSE stream closed.</li>
+  <li><strong>CANCELLED</strong> - all pending offers withdrawn, their reserved slots released, the assigned rider's
+      active slot released.</li>
+</ul>
+
+<!-- ===================== 7 ===================== -->
+<h2>7. Endpoints: GET order and SSE tracking</h2>
+
+<h3>7.1 GET /api/orders/{id}</h3>
+<div class="flowbox">OrderController.get(id)
+  -&gt; OrderService.get(id)                     404 if missing
+  -&gt; OrderViewService.view(order, detailed)
+       -&gt; EtaService.estimate(order)
+            -&gt; LocationStore.get(riderId)      in-memory position
+       -&gt; RiderRepository.findById           rider block
+       -&gt; OrderEventRepository.findAll       timeline</div>
+<p>The response is the same shape as the creation response plus <code>rider</code>,
+<code>timeline</code>, and lifecycle timestamps. <code>id</code>, <code>status</code> and <code>total</code>
+are always present, as the contract requires.</p>
+
+<h3>7.2 GET /api/orders/{id}/track (SSE)</h3>
+<pre><code>GET /api/orders/ord_x/track?token=&lt;customer-jwt&gt;
+Accept: text/event-stream
+
+event:snapshot
+data:{"order":{"id":"ord_x","status":"READY","total":12.00,...},
+      "rider":{"id":"rdr_a","name":"Rider 12ab","lat":12.9725,"lng":77.596}}
+
+event:rider_location
+data:{"order_id":"ord_x","rider_id":"rdr_a","lat":12.9725,"lng":77.596,
+      "eta_minutes":6,"eta_seconds":317}
+
+event:status
+data:{"id":"ord_x","status":"PICKED_UP",...}</code></pre>
+
+<p>Mechanics:</p>
+<ul>
+  <li><code>TrackingService.subscribe</code> creates an <code>SseEmitter</code> with no timeout, stores it in a
+      <code>ConcurrentHashMap&lt;orderId, Set&lt;SseEmitter&gt;&gt;</code>, and immediately sends a
+      <code>snapshot</code> event.</li>
+  <li>Every mutation publishes through <code>AfterCommit</code>: <code>status</code>, <code>rider_assigned</code>,
+      <code>rider_location</code>, <code>eta</code>, <code>payment</code>.</li>
+  <li>A scheduled heartbeat sends an SSE comment every 15 s so proxies keep the connection open.</li>
+  <li>Dead clients are removed on <code>IOException</code>/<code>IllegalStateException</code>; the stream is
+      completed when the order becomes DELIVERED or CANCELLED.</li>
+  <li>Because the browser <code>EventSource</code> cannot set headers, the JWT may be passed as a query parameter.</li>
+</ul>
+<p>Subscription is authenticated but not participant-restricted, so an operations dashboard can watch any order;
+order ids are random and unguessable.</p>
+
+<!-- ===================== 8 ===================== -->
+<h2>8. Endpoints: rider location, offers, accept, reject</h2>
+
+<h3>8.1 POST /api/riders/{id}/location</h3>
+<pre><code>POST /api/riders/rdr_a/location
+Authorization: Bearer &lt;rider-jwt&gt;
+
+{"lat": 12.9725, "lng": 77.5960, "heading": 41.0}</code></pre>
+<div class="flowbox">RiderController.ping(id, body)
+  -&gt; Auth.requireAnyRole("rider") + Auth.requireSelf(id)
+  -&gt; RiderService.ping
+       -&gt; validate lat/lng range
+       -&gt; RiderRepository.findById                404 RIDER_NOT_FOUND
+       -&gt; LocationStore.update(riderId, lat, lng)  O(1), in-memory
+       -&gt; persist online + last_seen at most every 10 s
+       -&gt; OrderRepository.findByRiderIdAndStatusIn(READY, PICKED_UP)
+       -&gt; EtaService.estimate for each active order
+       -&gt; AfterCommit: publish rider_location + eta per order
+  -&gt; {ok, rider_id, online, lat, lng, last_seen, orders:[...]}</div>
+<p>This is the hot path of the system, so it does almost nothing: one map write and (usually) zero database
+writes. Location is ephemeral by design, exactly like a Redis GEO entry with a TTL.</p>
+
+<h3>8.2 GET /api/riders/{id}/offers</h3>
+<p>Returns every PENDING offer for the rider with a countdown, the pickup distance, the order total and both
+coordinates. It is a read-only join of <code>offers</code> and <code>orders</code>:</p>
+<pre><code>{"offers": [{
+  "offer_id": "off_8e82f7d994",
+  "order_id": "ord_5c19ff7fa4",
+  "status": "PENDING",
+  "expires_at": "2026-12-22T14:40:54.55Z",
+  "expires_in_seconds": 30,
+  "batched": false,
+  "surge": 1.06,
+  "pickup_distance_meters": 638.1,
+  "total": 19.00,
+  "pickup": {"lat": 12.9646, "lng": 77.6050},
+  "drop":   {"lat": 12.9700, "lng": 77.6014}
+}]}</code></pre>
+<p>This is what satisfies <code>GET /api/riders/:id/offers -&gt; {"offers":[{"offer_id","order_id"}]}</code>;
+the extra fields are additive.</p>
+
+<h3>8.3 POST /api/riders/{id}/offers/{offerId}/accept</h3>
+<div class="flowbox">RiderController.accept(id, offerId)
+  -&gt; OfferService.accept(riderId, offerId)          @Transactional(noRollbackFor = ApiException)
+       -&gt; OfferRepository.findByIdForUpdate        lock the offer
+       -&gt; owner check                              403 NOT_YOUR_OFFER
+       -&gt; OrderRepository.findByIdForUpdate        lock the order
+       -&gt; expired?                                 mark EXPIRED, release slot, 409 OFFER_EXPIRED
+       -&gt; not PENDING?                             409 OFFER_NOT_PENDING
+       -&gt; order.rider_id set?                      cancel + release, 409 ORDER_ALREADY_ASSIGNED
+       -&gt; order not READY?                         cancel + release, 409 ORDER_NOT_READY
+       -&gt; RiderRepository.promoteReservation       reserved-1, active+1 (0 -&gt; 409 RIDER_AT_CAPACITY)
+       -&gt; order.rider_id = rider, offer = ACCEPTED
+       -&gt; cancel every other PENDING offer + release their slots
+       -&gt; OrderEvent RIDER_ACCEPTED
+       -&gt; AfterCommit: publish rider_assigned + eta
+  -&gt; {offer_id, order_id, rider_id, status, active_orders, capacity, order}</div>
+
+<p><strong>Why <code>noRollbackFor = ApiException</code>?</strong> When an accept loses a race or arrives after expiry,
+the cleanup (marking the offer EXPIRED, releasing the reservation, cancelling a stale offer) must still be
+committed even though the request returns 409. This annotation lets those state changes commit while the client
+still receives an error.</p>
+
+<h3>8.4 POST /api/riders/{id}/offers/{offerId}/reject</h3>
+<p>Locks the offer, verifies ownership and PENDING status, sets REJECTED, releases the reservation, records
+<code>RIDER_DECLINED</code> and increments the order's dispatch attempts. <code>RiderService.reject</code> then
+re-enqueues the order, so the next nearest rider is tried immediately.</p>
+
+<!-- ===================== 9 ===================== -->
+<h2>9. Endpoint: POST /api/payments/webhook</h2>
+
+<p><span class="tag">public route</span><span class="tag">HMAC authentication</span><span class="tag">replay protected</span></p>
+
+<h3>9.1 Request</h3>
+<pre><code>POST /api/payments/webhook
+X-Signature: t=1797951072,v1=9f2c...c41
+Content-Type: application/json
+
+{"id": "evt_1", "type": "payment.succeeded",
+ "data": {"order_id": "ord_5c19ff7fa4", "amount": 19.00}}</code></pre>
+<p>The signed payload is exactly <code>"&lt;t&gt;.&lt;raw body&gt;"</code>, the same scheme Stripe uses. The
+default secret is <code>whsec_aipoen_r2_test</code>.</p>
+
+<h3>9.2 Call path</h3>
+<div class="flowbox">PaymentController.webhook(X-Signature, rawBody)
+  -&gt; PaymentService.handle
+       -&gt; verifySignature
+            -&gt; parse t and every v1
+            -&gt; |now - t| &gt; 300s ?            401 SIGNATURE_EXPIRED
+            -&gt; HMAC-SHA256(secret, t.body) constant-time compare
+            -&gt; mismatch                      401 INVALID_SIGNATURE
+       -&gt; parse JSON, require id + type
+       -&gt; PaymentEventRepository.existsByEventId ?   409 DUPLICATE_EVENT
+       -&gt; OrderRepository.findByIdForUpdate(order_id)
+       -&gt; payment.succeeded : payment_status=PAID, total=amount, save
+          payment.failed    : payment_status=FAILED
+          other             : record + 200 {"status":"ignored"}
+       -&gt; PaymentEventRepository.save (unique event id)
+       -&gt; OrderEventRepository.save(PAYMENT_SUCCEEDED)
+       -&gt; AfterCommit: publish payment + status
+  -&gt; {"status":"processed","event_id":...,"order_id":...,"payment_status":"PAID"}</div>
+
+<h3>9.3 Two independent replay defences</h3>
+<ol>
+  <li><strong>Time window.</strong> A captured request older than five minutes fails even with a valid signature.</li>
+  <li><strong>Unique event id.</strong> The database stores each event id once; a replay inside the window returns
+      409 and changes nothing.</li>
+</ol>
+<p>Signature comparison uses <code>MessageDigest.isEqual</code>, which is constant-time, so timing cannot leak the
+expected digest. Multiple <code>v1</code> values are accepted to support secret rotation.</p>
+
+<h3>9.4 Payment gating</h3>
+<p>With <code>PAYMENTS_MODE=webhook</code>, <code>OrderService.transition</code> refuses ACCEPTED while
+<code>payment_status != PAID</code> (<code>409 PAYMENT_REQUIRED</code>). The default <code>mock</code> mode marks the
+order paid at checkout, which keeps the dispatch simulation independent of the payment provider. Both modes still
+verify, record and deduplicate webhook events.</p>
+
+<!-- ===================== 10 ===================== -->
+<h2>10. Endpoints: grounded support and delay classification</h2>
+
+<h3>10.1 POST /api/support/ask</h3>
+<pre><code>{"order_id": "ord_5c19ff7fa4", "question": "why is my order late?"}
+
+-&gt; {"answer": "Order ord_5c19... is ready and it is running late. The food is ready but no rider
+             has accepted it yet (6 min waiting, 31 offers sent). ...",
+    "order_id": "ord_5c19ff7fa4", "status": "READY", "payment_status": "PAID",
+    "eta_minutes": 8, "late": true, "grounded": true,
+    "tools_used": ["find_order","get_order_status","get_rider_location","estimate_eta",
+                   "diagnose_delay","get_order_timeline"],
+    "delay_reasons": [{"code":"NO_RIDER","confidence":0.9,"detail":"..."}],
+    "timeline": [...]}</code></pre>
+
+<h3>10.2 How the answer is produced</h3>
+<div class="flowbox">SupportService.ask
+  -&gt; order id from the body, or the first ord_... token in the question
+  -&gt; tool find_order            -&gt; OrderRepository.findById
+       not found: grounded=false, no status field, honest answer
+  -&gt; intent words select tools:
+       "where/who/rider/track"    -&gt; get_rider_location  (LocationStore + RiderRepository)
+       "when/eta/how long"        -&gt; estimate_eta       (EtaService)
+       "why/late/delay"           -&gt; diagnose_delay     (pure rules over stored state)
+  -&gt; compose(...) builds sentences only from those tool outputs
+  -&gt; response includes the tool list, so grounding is auditable</div>
+
+<p>The agent never calls an LLM, which is deliberate: a deterministic planner over real tools cannot invent a
+status. The response includes the tools it used and a timeline, so a reviewer can verify every sentence. The
+method is the single seam where an LLM planner could be substituted while keeping the same tools.</p>
+
+<h3>10.3 Delay codes</h3>
+<table>
+  <tr><th>Code</th><th>Rule</th></tr>
+  <tr><td><code>PAYMENT_PENDING</code></td><td>payment status is PENDING</td></tr>
+  <tr><td><code>RESTAURANT_NOT_ACCEPTED</code></td><td>PLACED for more than 3 minutes</td></tr>
+  <tr><td><code>RESTAURANT_PREPARING_SLOW</code></td><td>ACCEPTED for more than 15 minutes</td></tr>
+  <tr><td><code>NO_RIDER</code></td><td>READY, rider_id null: waiting time + dispatch attempts</td></tr>
+  <tr><td><code>RIDER_LOCATION_STALE</code></td><td>assigned rider has not pinged for 2 minutes</td></tr>
+  <tr><td><code>TRAFFIC_OR_ROUTE</code></td><td>PICKED_UP and elapsed is 1.5x the ETA</td></tr>
+  <tr><td><code>ORDER_CANCELLED</code> / <code>NONE</code></td><td>terminal / healthy</td></tr>
+</table>
+
+<h3>10.4 Ops endpoints</h3>
+<ul>
+  <li><code>POST /api/support/classify-delay</code> - classification for one order (age, late flag, reasons).</li>
+  <li><code>GET /api/support/ops/delays</code> (admin) - every order older than its SLA bucket
+      (PLACED &gt; 5 min, ACCEPTED &gt; 20 min, READY &gt; 5 min, PICKED_UP &gt; 35 min) with reasons.</li>
+</ul>
+
+<!-- ===================== 11 ===================== -->
+<h2>11. Endpoints: eval hooks, dispatch insights, me</h2>
+
+<h3>11.1 POST /api/eval/actors</h3>
+<pre><code>{"riders": 100, "restaurants": 5, "customers": 1,
+ "near": {"lat": 12.9716, "lng": 77.5946}, "rider_capacity": 2}
+
+-&gt; {"riders":[{"id","token","capacity"}...],
+    "restaurants":[{"id","token"}...],
+    "customers":[{"id","token"}...]}</code></pre>
+<p>Each rider is created online with a seeded location near <code>near</code> (jitter about 1.3 km), so dispatch can
+start before the first ping. Each actor receives a JWT for its role. The controller checks
+<code>EVAL_HOOKS_ENABLED</code> and returns 404 <code>NOT_FOUND</code> when disabled. <code>POST /api/eval/token</code>
+mints a single token for manual testing (including admin).</p>
+
+<h3>11.2 GET /api/dispatch/insights (admin)</h3>
+<pre><code>{"surge": 1.06, "ready_waiting": 2, "available_riders": 98, "online_riders": 100,
+ "pending_offers": 2, "queue_depth": 0, "offer_ttl_seconds": 30,
+ "dispatch_radius_meters": 5000, "riders_with_location": 100}</code></pre>
+<p>Read-only counters from the repositories plus the in-memory store; useful in the walkthrough to show the
+surge factor live.</p>
+
+<h3>11.3 GET /api/auth/me</h3>
+<p>Echoes the decoded principal (id, role, name). Handy for debugging tokens and for the eval harness.</p>
+
+<!-- ===================== 12 ===================== -->
+<h2>12. Dispatch engine in depth</h2>
+
+<h3>12.1 The queue and the workers</h3>
+<pre><code>PriorityBlockingQueue&lt;Task&gt; queue = new PriorityBlockingQueue&lt;&gt;(8192,
+    Comparator.comparingDouble(Task::surge).reversed()
+              .thenComparingLong(Task::sequence));</code></pre>
+<p>Two to four daemon threads poll the queue (<code>OFFER_TTL_SECONDS</code>, radius, worker count are
+configuration). <code>enqueue</code> is guarded by a <code>Set&lt;String&gt; inFlight</code>, so the reconciler cannot
+flood the queue with the same order. Higher-surge orders are dispatched first; ties are FIFO.</p>
+
+<h3>12.2 One dispatch attempt</h3>
+<pre><code>dispatchOne(orderId):
+  guards: order exists, status == READY, rider_id == null, no PENDING offer
+  surge  = max(currentSurge(), order.surge)
+  nearby = LocationStore.nearest(pickup, radius=5km, limit=60, maxAge=60s)
+  tried  = riders already offered this order (any offer row)
+  filter: online, hasFreeSlot(), not in tried
+  score  = distance - (already carrying an order with pickup within 2 km ? 1500 : 0)
+  for the best candidates (max 20):
+      offer = OfferService.tryOffer(...)
+      if offer created: stop
+  else: recordDispatchFailure(reason)</code></pre>
+
+<h3>12.3 The atomic capacity claim</h3>
+<pre><code>@Modifying
+@Query("update Rider r set r.reservedOrders = r.reservedOrders + 1 "
+     + "where r.id = :id and r.online = true "
+     + "and r.activeOrders + r.reservedOrders &lt; r.capacity")
+int reserveSlot(@Param("id") String id);</code></pre>
+<p>This single statement is the reason a rider can never exceed capacity, even with many dispatchers running in
+parallel: the check and the increment are one atomic database operation. A return value of 0 means "no slot"
+and the candidate is skipped. When the offer is accepted, <code>promoteReservation</code> converts the reserved slot
+into an active order; when it expires, <code>releaseReservation</code> gives it back.</p>
+
+<h3>12.4 Why two riders can never win one order</h3>
+<ol>
+  <li><code>tryOffer</code> locks the order row before checking for an existing PENDING offer.</li>
+  <li><code>accept</code> locks the offer and then the order, and re-checks <code>rider_id == null</code>.</li>
+  <li>The winner sets <code>rider_id</code> and cancels every other PENDING offer for that order.</li>
+  <li>A late second accept sees <code>ORDER_ALREADY_ASSIGNED</code> and releases its own reservation.</li>
+</ol>
+<p>The invariant is enforced in the database, not in JVM memory, so it also holds with several application
+instances sharing one database.</p>
+
+<h3>12.5 Timeout, reconciler and backoff</h3>
+<ul>
+  <li>Every second, <code>expireOffers</code> scans up to 200 PENDING offers whose <code>expires_at</code> has passed,
+      locks each one, marks it EXPIRED, releases the slot, and returns the order ids to re-queue.</li>
+  <li>Every two seconds, <code>reconcile</code> finds READY orders without a rider and without a live offer. It respects a
+      backoff of <code>min(30s, 2s x dispatchAttempts)</code> so a riderless zone is not hammered.</li>
+  <li>The rider that already had an offer stays in the order's tried set, so the next attempt goes to the next nearest
+      rider - exactly the "30 seconds or it moves to the next rider" rule.</li>
+</ul>
+
+<h3>12.6 Batching and surge (bonus)</h3>
+<p><strong>Batching:</strong> if a candidate rider already carries an order whose pickup is within 2 km, their score is
+reduced by 1.5 km, putting them at the front. The offer is flagged <code>batched: true</code> and the rider's second
+slot is used; capacity still caps the load at two. Verified live: the second order was offered to the same rider
+and the accept response reported <code>active_orders: 2 / capacity: 2</code>.</p>
+<p><strong>Surge:</strong> <code>surge = min(2.0, 1 + 0.25 x waiting_ready / available_riders)</code>. It is stored on the
+order and the offer, shown to riders, and used as the queue priority so premium orders are matched first when
+supply is short.</p>
+
+<!-- ===================== 13 ===================== -->
+<h2>13. Location store and ETA</h2>
+
+<h3>13.1 Grid</h3>
+<p>The world is cut into cells of 0.01 degrees (about 1.11 km). A rider belongs to exactly one cell. A nearest
+query walks the square rings of cells that cover the radius:</p>
+<pre><code>int maxRing = ceil(radiusMeters / (0.01 * 111_320));   // 5 rings for 5 km
+long key = ((long) latCell &lt;&lt; 32) ^ (lngCell &amp; 0xffffffffL);</code></pre>
+<p>Each ring is scanned once, candidates are de-duplicated, filtered by exact haversine distance and freshness,
+sorted and limited. Work is proportional to the cells around the restaurant, not to the fleet size.</p>
+
+<h3>13.2 Writes</h3>
+<p>A ping changes four fields on one map entry. Only when the rider leaves the cell is the id removed from the
+old cell set and added to the new one. There is no database write on the hot path, so 50k riders pinging every
+5 s is 10k map operations per second rather than 10k transactions. <code>Reserved</code> keeps the same model
+Redis GEO would provide; swapping the class for a Redis client would not change any caller.</p>
+
+<h3>13.3 Freshness and offline</h3>
+<p><code>nearest(..., maxAgeMillis)</code> ignores entries older than 60 s. Independently, a scheduler marks riders
+offline in the database when their last ping is older than 60 s (<code>ONLINE=false</code>), and dispatch skips stale
+positions even before that sweep. A ping flips the rider online again and refreshes <code>last_seen</code> at most
+every ten seconds.</p>
+
+<h3>13.4 ETA</h3>
+<pre><code>if DELIVERED: 0
+if PICKED_UP: distance(rider, drop) / 6.9 m/s
+if rider known: distance(rider, pickup) + distance(pickup, drop), all / 6.9 m/s, + 2 min dwell
+otherwise: distance(pickup, drop) / 6.9 m/s + 8 min prep
+minutes = max(1, ceil(seconds / 60))</code></pre>
+<p>6.9 m/s is roughly 25 km/h, a realistic scooter speed in city traffic. Every ping recomputes the ETA and pushes
+it over SSE, so the customer's number moves with the rider.</p>
+
+<!-- ===================== 14 ===================== -->
+<h2>14. Payments cryptography, step by step</h2>
+
+<p>Header: <code>t=&lt;unix seconds&gt;,v1=&lt;hex digest&gt;</code>. Payload:
+<code>"&lt;t&gt;.&lt;raw body&gt;"</code>. Digest: <code>HMAC-SHA256(secret, payload)</code>.</p>
+
+<pre><code>String expected = hmacHex(timestamp + "." + rawBody);
+boolean valid = signatures.stream()
+        .anyMatch(candidate -&gt; MessageDigest.isEqual(
+                expected.getBytes(UTF_8), candidate.getBytes(UTF_8)));</code></pre>
+
+<table>
+  <tr><th>Attack</th><th>Defence</th><th>Result</th></tr>
+  <tr><td>Body edited in transit</td><td>Digest covers the exact raw body</td><td>401 INVALID_SIGNATURE</td></tr>
+  <tr><td>Signature invented</td><td>HMAC requires the secret</td><td>401 INVALID_SIGNATURE</td></tr>
+  <tr><td>Old request replayed</td><td>Timestamp window (300 s)</td><td>401 SIGNATURE_EXPIRED</td></tr>
+  <tr><td>Recent request replayed</td><td>Unique <code>event_id</code> row</td><td>409 DUPLICATE_EVENT, order untouched</td></tr>
+  <tr><td>Timing probe</td><td>Constant-time comparison</td><td>No digest leak</td></tr>
+</table>
+
+<p>The webhook route is public (the provider has no JWT), so the signature is its authentication. The order is
+locked while applying the event, which keeps a payment and a cancel from interleaving.</p>
+
+<!-- ===================== 15 ===================== -->
+<h2>15. Support agent internals</h2>
+
+<p>The agent is a small planner over read-only tools:</p>
+<table>
+  <tr><th>Tool</th><th>Implementation</th></tr>
+  <tr><td><code>find_order</code></td><td><code>OrderRepository.findById</code></td></tr>
+  <tr><td><code>get_order_status</code></td><td>status, timestamps, payment status, total</td></tr>
+  <tr><td><code>get_rider_location</code></td><td><code>RiderRepository.findById</code> + <code>LocationStore.get</code>, distance to the relevant target</td></tr>
+  <tr><td><code>estimate_eta</code></td><td><code>EtaService.estimate</code></td></tr>
+  <tr><td><code>diagnose_delay</code></td><td>rules in section 10.3, pure function of stored state</td></tr>
+  <tr><td><code>get_order_timeline</code></td><td><code>OrderEventRepository</code></td></tr>
+</table>
+<p>If the id is unknown, the reply says so, sets <code>grounded: false</code> and omits <code>status</code>. That is the
+literal interpretation of "never invent a status". The ops endpoint reuses the same classifier so support and
+operations cannot disagree.</p>
+
+<!-- ===================== 16 ===================== -->
+<h2>16. Rate limiting</h2>
+
+<p>A token bucket per <code>(caller, endpoint class)</code>. The caller is the JWT subject when authenticated,
+otherwise the remote address. Three classes: order creation, location pings, everything else. Buckets refill
+continuously and start full, so a burst is allowed but sustained abuse is not.</p>
+<pre><code>tokens = min(burst, tokens + elapsedSeconds * ratePerSecond);
+if (tokens &lt; 1) -&gt; 429 RATE_LIMITED, Retry-After: 1</code></pre>
+<p>Defaults are intentionally generous (500 orders/s, 12 pings/s per rider, 1000 requests/s) so the evaluation
+never trips them, while the mechanism is real and configurable (<code>RATE_LIMIT_ENABLED</code>).</p>
+
+<!-- ===================== 17 ===================== -->
+<h2>17. Tests and the simulator</h2>
+
+<table>
+  <colgroup><col style="width:28%"><col style="width:31%"><col style="width:41%"></colgroup>
+  <tr><th>Test</th><th>Scenario</th><th>Assertion</th></tr>
+  <tr><td><code>DispatchConcurrencyTest</code></td><td>20 riders x capacity 2, 40 orders, 8 threads accepting</td><td>all 40 assigned; max 2 per rider; one ACCEPTED offer per order; counters consistent; 41st order unassigned</td></tr>
+  <tr><td><code>LateAcceptTest</code></td><td>offer TTL 2 s, accept after 3.2 s</td><td>409 <code>OFFER_EXPIRED</code>; offer EXPIRED; order still riderless</td></tr>
+  <tr><td><code>PaymentWebhookTest</code></td><td>valid, forged, tampered, expired, replayed, unpaid accept</td><td>only the valid event pays; duplicates and forgeries leave the order untouched; ACCEPTED blocked until paid</td></tr>
+  <tr><td><code>OrderApiTest</code></td><td>HTTP contract</td><td>201 + id/status/total; 200 replay; 409 reuse; 409 illegal; 403 role; 400 status; 405 envelope; 401 anonymous; public landing; grounded support</td></tr>
+  <tr><td><code>LocationStoreTest</code></td><td>pure geo</td><td>ordering, radius, limit, staleness, cell moves, distance sanity</td></tr>
+  <tr><td><code>BatchingTest</code></td><td>one rider already carrying an order, a second pickup nearby</td><td>second offer is <code>batched=true</code> to the same rider; load 2/2; a third order never exceeds capacity</td></tr>
+  <tr><td><code>RiderOfflineTest</code></td><td>silence window shortened to 1 s</td><td>the rider is marked offline by the sweep</td></tr>
+  <tr><td><code>RateLimitTest</code></td><td>default bucket limited to 2/s</td><td>burst passes, then 429 <code>RATE_LIMITED</code></td></tr>
+</table>
+
+<pre><code>mvn test          # 21 tests
+python3 scripts/simulate.py --riders 100 --orders 300
+=== simulation report ===
+orders created        : 300
+orders with a rider   : 300
+orders delivered      : 300
+double assignments    : 0
+capacity violations   : 0
+RESULT: PASS</code></pre>
+
+<p>The simulator places orders with idempotency keys, moves them to READY as the restaurants, runs 100 rider
+threads that ping every 5 s and poll offers, accepts, then picks up and delivers. It records accepted offers per
+order and reports any double assignment or over-capacity response. The latest run (100 riders, 300 orders) finished
+all 300 deliveries in about 37 seconds - well inside the 2-minute target - with zero violations.</p>
+
+<!-- ===================== 18 ===================== -->
+<h2>18. Configuration and deployment</h2>
+
+<table>
+  <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td><code>PORT</code></td><td>8080</td><td>HTTP port</td></tr>
+  <tr><td><code>DB_URL</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code></td><td>H2 in-memory</td><td>any JDBC URL; PostgreSQL supported</td></tr>
+  <tr><td><code>JWT_SECRET</code></td><td>dev secret</td><td>HMAC key, at least 32 bytes</td></tr>
+  <tr><td><code>WEBHOOK_SECRET</code></td><td><code>whsec_aipoen_r2_test</code></td><td>payment HMAC secret</td></tr>
+  <tr><td><code>EVAL_HOOKS_ENABLED</code></td><td>true</td><td>exposes <code>/api/eval/**</code>; set false outside evaluation</td></tr>
+  <tr><td><code>PAYMENTS_MODE</code></td><td>mock</td><td>mock = paid at checkout; webhook = payment gates ACCEPTED</td></tr>
+  <tr><td><code>DISPATCH_RADIUS_METERS</code></td><td>5000</td><td>nearest-rider radius</td></tr>
+  <tr><td><code>OFFER_TTL_SECONDS</code></td><td>30</td><td>accept window</td></tr>
+  <tr><td><code>DISPATCH_WORKERS</code></td><td>2</td><td>dispatch threads</td></tr>
+  <tr><td><code>RIDER_OFFLINE_SECONDS</code></td><td>60</td><td>ping silence before offline</td></tr>
+  <tr><td><code>RATE_LIMIT_ENABLED</code></td><td>true</td><td>token buckets on/off</td></tr>
+</table>
+
+<p>Deployment artefacts: a multi-stage <code>Dockerfile</code> (Maven + Temurin 17 build, Temurin 17 runtime),
+<code>docker-compose.yml</code> with PostgreSQL 16, a GitHub Actions workflow that runs <code>mvn verify</code>, and
+OpenAPI at <code>/docs</code>. The single deployable is the Spring Boot jar. The same image runs on Vercel's
+Container runtime (with serverless caveats) or on any always-on container host - see <code>docs/DEPLOY.md</code>.</p>
+
+<!-- ===================== 19 ===================== -->
+<h2>19. Walkthrough questions</h2>
+
+<h3>How do you prevent double assignment?</h3>
+<p>Every offer and every accept takes a <code>SELECT ... FOR UPDATE</code> lock on the order row, so writes for one
+order are serialised. Inside that lock there is at most one PENDING offer, <code>rider_id</code> is set only if it is
+still null, and a rider capacity slot is claimed with a conditional <code>UPDATE ... WHERE active + reserved &lt;
+capacity</code>. The loser of any race receives 409 and releases its reservation. <em>DispatchConcurrencyTest</em>
+and the simulator both assert zero double assignments.</p>
+
+<h3>What happens when a rider accepts after the timeout?</h3>
+<p>The offer is EXPIRED (sweeper) or expired on read. <code>accept</code> checks expiry before anything else, releases
+the slot if the offer was still PENDING, and returns 409 <code>OFFER_EXPIRED</code> without assigning. The order was
+re-queued when the offer expired and goes to the next nearest rider, with the late rider excluded.</p>
+
+<h3>How do location writes scale?</h3>
+<p>Pings are O(1) in-memory upserts into a grid index; the database is touched only to flip online and refresh
+<code>last_seen</code> at most every ten seconds. Nearest queries scan only the cells covering the radius, so cost is
+independent of fleet size. A 60-second staleness rule plus a five-second sweep provides offline detection.
+Redis GEO would be a drop-in replacement for the store.</p>
+
+<!-- ===================== APPENDIX ===================== -->
+<h2>A. Appendix: contract examples</h2>
+
+<h3>A.1 Eval actors response</h3>
+<pre><code>{"riders":[{"id":"rdr_d73eb64c","token":"eyJ...","capacity":2,
+            "lat":12.9646,"lng":77.6050}],
+ "restaurants":[{"id":"rst_add5d90d","token":"eyJ...","name":"Tomato Kitchen d90d"}],
+ "customers":[{"id":"cus_9bd82b6f","token":"eyJ...","name":"Customer 2b6f"}]}</code></pre>
+
+<h3>A.2 Status transition response</h3>
+<pre><code>{"id":"ord_5c19ff7fa4","status":"ACCEPTED","total":19.00,"payment_status":"PAID",
+ "customer_id":"cus_9bd82b6f","restaurant_id":"rst_add5d90d","rider_id":null,
+ "pickup":{"lat":12.964649,"lng":77.605054},"drop":{"lat":12.970042,"lng":77.60146},
+ "eta":{"eta_minutes":10,"eta_seconds":584},
+ "timeline":[{"type":"ORDER_PLACED","at":"..."},{"type":"STATUS_ACCEPTED","at":"..."}]}</code></pre>
+
+<h3>A.3 Accept response</h3>
+<pre><code>{"offer_id":"off_8e82f7d994","order_id":"ord_5c19ff7fa4","rider_id":"rdr_6ff0ec96",
+ "status":"ACCEPTED","accepted_at":"...","batched":false,
+ "active_orders":1,"capacity":2,"order":{"id":"ord_5c19ff7fa4","status":"READY",...}}</code></pre>
+
+<h3>A.4 Webhook errors</h3>
+<pre><code>401 {"error":{"code":"INVALID_SIGNATURE","message":"Signature does not match the request body"}}
+401 {"error":{"code":"SIGNATURE_EXPIRED","message":"Webhook timestamp is outside the allowed tolerance window"}}
+409 {"error":{"code":"DUPLICATE_EVENT","message":"Event evt_1 was already processed"}}</code></pre>
+
+<h3>A.5 Repository query index</h3>
+<table>
+  <tr><th>Query</th><th>Purpose</th></tr>
+  <tr><td>orders: <code>findByIdempotencyKey</code></td><td>idempotent creation</td></tr>
+  <tr><td>orders: <code>findByIdForUpdate</code></td><td>transitions, offers, accepts</td></tr>
+  <tr><td>orders: <code>findWaiting(READY, page)</code></td><td>reconciler</td></tr>
+  <tr><td>orders: <code>findByRiderIdAndStatusIn</code></td><td>active orders on a ping</td></tr>
+  <tr><td>orders: <code>countWaiting(READY)</code></td><td>surge</td></tr>
+  <tr><td>offers: <code>findByStatusAndExpiresAtBefore</code></td><td>expiry sweep</td></tr>
+  <tr><td>offers: <code>findByRiderIdAndStatusOrderByCreatedAtAsc</code></td><td>rider inbox</td></tr>
+  <tr><td>riders: <code>reserveSlot / promoteReservation / releaseReservation</code></td><td>capacity invariant</td></tr>
+  <tr><td>riders: <code>countAvailable</code></td><td>surge and insights</td></tr>
+  <tr><td>payments: <code>existsByEventId</code></td><td>replay defence</td></tr>
+</table>
+
+<div class="callout" style="margin-top:18px;">
+<strong>Summary.</strong> The API surface is thin; the guarantees live in three places: the order row lock
+(one rider per order), the conditional rider update (never over capacity), and the unique event id
+(never pay twice). Everything else - SSE, ETA, support, batching and surge - is built on that base.
+</div>
+
+</body>
+</html>

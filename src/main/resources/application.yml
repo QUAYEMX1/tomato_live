@@ -1,0 +1,72 @@
+server:
+  port: ${PORT:8081}
+  shutdown: graceful
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: tomato-live
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:tomato;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}
+    properties:
+      hibernate:
+        jdbc.batch_size: 40
+        order_inserts: true
+        order_updates: true
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    async:
+      request-timeout: -1
+  task:
+    scheduling:
+      pool:
+        size: 4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /docs
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+tomato:
+  jwt-secret: ${JWT_SECRET:tomato-live-dev-jwt-secret-please-change-me-32bytes-long}
+  jwt-ttl-seconds: ${JWT_TTL_SECONDS:86400}
+  webhook-secret: ${WEBHOOK_SECRET:whsec_aipoen_r2_test}
+  webhook-tolerance-seconds: ${WEBHOOK_TOLERANCE_SECONDS:300}
+  eval-hooks: ${EVAL_HOOKS_ENABLED:true}
+  payments-mode: ${PAYMENTS_MODE:mock}
+  default-lat: ${DEFAULT_LAT:12.9716}
+  default-lng: ${DEFAULT_LNG:77.5946}
+  dispatch:
+    radius-meters: ${DISPATCH_RADIUS_METERS:5000}
+    offer-ttl-seconds: ${OFFER_TTL_SECONDS:30}
+    workers: ${DISPATCH_WORKERS:2}
+    max-candidates: 20
+    offline-after-seconds: ${RIDER_OFFLINE_SECONDS:60}
+    batch-radius-meters: ${BATCH_RADIUS_METERS:2000}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    order-per-second: ${RATE_ORDER_PER_SECOND:500}
+    ping-per-second: ${RATE_PING_PER_SECOND:12}
+    default-per-second: ${RATE_DEFAULT_PER_SECOND:1000}
