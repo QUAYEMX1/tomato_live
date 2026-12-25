@@ -266,7 +266,7 @@ No ETA is ever negative and a delivered order reports 0.
 | `DDL_AUTO` | `update` | Hibernate schema mode |
 | `JWT_SECRET` | dev secret | HMAC key, **>= 32 bytes** (HS256/384/512 chosen by length) |
 | `JWT_TTL_SECONDS` | 86400 | token lifetime |
-| `WEBHOOK_SECRET` | `whsec_aipoen_r2_test` | HMAC secret for payment webhooks |
+| `WEBHOOK_SECRET` | `whsec_aiopen_r2_test` | HMAC secret for payment webhooks |
 | `WEBHOOK_TOLERANCE_SECONDS` | 300 | replay window |
 | `EVAL_HOOKS_ENABLED` | `true` | `/api/eval/**`; set `false` outside evaluation |
 | `PAYMENTS_MODE` | `mock` | `mock` = paid at checkout, `webhook` = payment gates acceptance |
