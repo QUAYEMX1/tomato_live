@@ -97,7 +97,7 @@ deduplicated; the automated contract always sends the header.
 ### Payments
 
 `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`, secret
-`whsec_aipoen_r2_test` by default (`WEBHOOK_SECRET`).
+`whsec_aiopen_r2_test` by default (`WEBHOOK_SECRET`).
 
 * wrong signature -> `401 INVALID_SIGNATURE`
 * timestamp older than 5 minutes -> `401 SIGNATURE_EXPIRED`
